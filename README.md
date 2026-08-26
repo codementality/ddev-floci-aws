@@ -1,5 +1,6 @@
 # ddev-floci-aws <!-- omit in toc -->
 
+[![add-on registry](https://img.shields.io/badge/DDEV-Add--on_Registry-blue)](https://addons.ddev.com)
 [![tests](https://github.com/codementality/ddev-floci-aws/actions/workflows/tests.yml/badge.svg)](https://github.com/codementality/ddev-floci-aws/actions/workflows/tests.yml)
 [![last commit](https://img.shields.io/github/last-commit/codementality/ddev-floci-aws)](https://github.com/codementality/ddev-floci-aws/commits)
 [![release](https://img.shields.io/github/v/release/codementality/ddev-floci-aws)](https://github.com/codementality/ddev-floci-aws/releases/latest)
@@ -26,6 +27,7 @@ no auth token, and no feature gates.
 - [Configuration](#configuration)
 - [The `ddev floci-aws` command](#the-ddev-floci-aws-command)
 - [Removing the add-on](#removing-the-add-on)
+- [Licensing](#licensing)
 - [Credits](#credits)
 
 ## Why this add-on
@@ -480,10 +482,26 @@ docker rm -f $(docker ps -aq \
   --filter network=ddev-<project>_default)
 ```
 
+## Licensing
+
+Two different licences are in play here, and it is worth being explicit about
+which covers what:
+
+- **This add-on** — the compose files, the `ddev floci-aws` command, the init
+  scripts and the documentation — is licensed **Apache 2.0**, matching the DDEV
+  add-on template and DDEV's own add-ons. See [LICENSE](LICENSE).
+- **Floci itself** is licensed **MIT** by the
+  [floci-io](https://github.com/floci-io/floci) project, and is entirely separate work.
+
+**No Floci source is vendored in this repository.** The add-on only references
+the published `floci/floci` image, which Docker pulls at runtime; nothing
+here redistributes Floci code or binaries. If you redistribute this add-on you
+are redistributing Apache-2.0 material only.
+
 ## Credits
 
-Floci is by the [floci-io](https://github.com/floci-io/floci) project, MIT
-licensed. This add-on only packages it; no Floci source is vendored here.
+Floci is by the [floci-io](https://github.com/floci-io/floci) project, MIT licensed. This add-on packages
+it under Apache 2.0; see [Licensing](#licensing) above.
 
 Behavioural notes in this README were verified against `floci/floci:1.7.0` on 2026-08-26.
 Upstream ships frequently; the nightly workflow in `.github/workflows/tests.yml`
