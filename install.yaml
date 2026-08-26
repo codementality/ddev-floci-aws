@@ -1,0 +1,99 @@
+name: floci-aws
+
+# Requires `ddev dotenv` and modern add-on removal handling.
+ddev_version_constraint: '>= v1.24.10'
+
+# DDEV installs this automatically, and — because it tracks the dependency both
+# ways — refuses to remove floci-ui while any emulator add-on still declares it:
+#   cannot remove add-on 'floci-ui' because the following add-ons depend on it: ...
+# Removing the last emulator warns that floci-ui is left behind, rather than
+# pulling a console out from under another add-on that is still using it.
+dependencies:
+  - codementality/ddev-floci-ui
+
+project_files:
+  - docker-compose.floci-aws.yaml
+  - docker-compose.floci-aws-docker.yaml
+  - docker-compose.floci-aws-web.yaml
+  - floci-aws
+  - commands/host/floci-aws
+
+post_install_actions:
+  - chmod +x commands/host/floci-aws
+  - chmod +x floci-aws/init/ready.d/10-default-buckets.sh
+  - |
+    #ddev-description:Check that the Docker socket is reachable
+    # Floci runs Lambda, RDS, ElastiCache, MSK, OpenSearch, ECS and friends as
+    # real containers, which needs the host's Docker socket. This is a warning,
+    # not an error: the in-process services (S3, DynamoDB, SQS, SNS, IAM, KMS,
+    # Secrets Manager, SSM, EventBridge, Step Functions, API Gateway, Cognito)
+    # all work without it.
+    if [ ! -S /var/run/docker.sock ]; then
+      echo "Note: /var/run/docker.sock was not found on this host." >&2
+      echo "Docker-backed services (Lambda, RDS, ElastiCache, MSK, ECS, …) will not start." >&2
+      echo "If your Docker provider puts the socket elsewhere, remove the mount with:" >&2
+      echo "  rm ${DDEV_APPROOT}/.ddev/docker-compose.floci-aws-docker.yaml" >&2
+    fi
+  - |
+    #ddev-description:Report how floci-aws is wired up
+    echo "Floci will serve the AWS API at http://floci-aws:4566 inside the project."
+    echo "The web container already has AWS_ENDPOINT_URL and credentials set for it."
+    echo "Run 'ddev restart', then 'ddev floci-aws url' and 'ddev floci-aws aws s3 ls'."
+    echo "Two S3 buckets are created on every start: 'public' (objects readable with no"
+    echo "credentials, writes still signed) and 'private' (owner only, presigned URLs)."
+    echo "The web container gets AWS_PUBLIC_BUCKET, AWS_PRIVATE_BUCKET and, for <img src>,"
+    echo "AWS_PUBLIC_BUCKET_URL. Rename either with:"
+    echo "  ddev dotenv set .ddev/.env.floci-aws --floci-aws-public-bucket=assets"
+    echo "More resources to create on every start go in .ddev/floci-aws/init/ready.d/."
+
+removal_actions:
+  - |
+    #ddev-description:Remove the floci-aws init hook directory
+    dir="${DDEV_APPROOT}/.ddev/floci-aws"
+    if [ -d "${dir}" ]; then
+      # Init scripts you wrote live in this directory and carry no
+      # #ddev-generated marker, so the directory is only removed as a unit when
+      # it still looks untouched.
+      if [ -f "${dir}/init/README.md" ] && grep -q '#ddev-generated' "${dir}/init/README.md" \
+         && [ -z "$(find "${dir}/init" -type f \
+              ! -name 'README.md' ! -name '.gitkeep' \
+              ! -name '10-example.sh.disabled' ! -name '10-default-buckets.sh' -print -quit)" ]; then
+        rm -rf "${dir}"
+      else
+        echo "Leaving '${dir}' in place because it contains your own init scripts; delete it manually if you no longer need them."
+      fi
+    fi
+  - |
+    #ddev-description:Note the emulated AWS state that outlives the add-on
+    # Neither DDEV nor this add-on deletes the state volume: removing an add-on
+    # should not silently destroy the data it was holding. Report the exact
+    # command instead, and only when there is actually something to remove.
+    # The compose project is ddev-<project>, so a project already named
+    # ddev-something produces a doubled prefix. Look the name up rather than
+    # assuming it.
+    vol="$(docker volume ls -q \
+      --filter "label=com.docker.compose.project=ddev-${DDEV_PROJECT}" \
+      --filter "label=com.docker.compose.volume=floci-aws" 2>/dev/null)"
+    if [ -n "${vol}" ]; then
+      echo "The emulated AWS state is in a Docker volume and was not deleted."
+      echo "Remove it with: docker volume rm ${vol}"
+    fi
+    # Containers Floci started are its own, not DDEV's, and `ddev floci-aws
+    # reset` is gone along with the add-on, so name them explicitly here.
+    # Scope by network as well as label: the label alone also matches the Floci
+    # containers of every OTHER project on this machine.
+    net="ddev-${DDEV_PROJECT}_default"
+    orphans="$(docker ps -aq \
+      --filter "label=floci_emulator=floci-aws" \
+      --filter "network=${net}" 2>/dev/null)"
+    if [ -n "${orphans}" ]; then
+      echo "$(echo "${orphans}" | wc -l | tr -d ' ') container(s) started by Floci for this project are still present."
+      echo "Remove them with:"
+      echo "  docker rm -f \$(docker ps -aq --filter label=floci_emulator=floci-aws --filter network=${net})"
+    fi
+  - |
+    #ddev-description:Note the floci-aws .env file
+    file="${DDEV_APPROOT}/.ddev/.env.floci-aws"
+    if [ -f "${file}" ]; then
+      echo "Leaving '${file}' in place; delete it manually if you no longer need your floci-aws settings."
+    fi
