@@ -136,9 +136,24 @@ teardown() {
 
   # The point of the web override file: an SDK inside the web container finds
   # the emulator from the environment alone, with no endpoint in application
-  # code. Exercised here through a plain signed-free S3 list over HTTP.
-  run ddev exec sh -c 'curl -sf "${AWS_ENDPOINT_URL}/from-web"'
+  # code.
+  #
+  # Checked without relying on unsigned S3 access. This assertion used to be a
+  # bare `curl -sf "${AWS_ENDPOINT_URL}/from-web"`, which worked only while
+  # FLOCI_AWS_S3_ENFORCE_AUTH defaulted to false; it now defaults to true, so an
+  # unsigned bucket read is correctly refused and that assertion was asserting
+  # the old default.
+  #
+  # The health endpoint needs no credentials regardless, so it proves the
+  # variable points at a live emulator…
+  run ddev exec sh -c 'curl -sf "${AWS_ENDPOINT_URL}/_floci/health"'
   assert_success
+
+  # …and a 403 rather than a 404 on the bucket proves the same endpoint routes
+  # to S3, with enforcement doing its job.
+  run ddev exec sh -c 'curl -s -o /dev/null -w "%{http_code}" "${AWS_ENDPOINT_URL}/from-web"'
+  assert_success
+  assert_output "403"
 
   run ddev exec printenv AWS_ACCESS_KEY_ID
   assert_success
