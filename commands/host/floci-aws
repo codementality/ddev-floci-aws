@@ -40,7 +40,7 @@ case "${1:-url}" in
       cat >&2 <<'MSG'
 This Floci image does not include the AWS CLI. Switch to the compat image:
 
-  ddev dotenv set .ddev/.env.floci-aws --floci-aws-image=floci/floci:latest-compat
+  ddev dotenv set .ddev/.env.floci-aws --floci-aws-image=floci/floci:2.5.0-compat
   ddev restart
 
 Or run the CLI from wherever you already have it, against:

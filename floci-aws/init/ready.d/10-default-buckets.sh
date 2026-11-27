@@ -57,6 +57,15 @@ if [ -n "${public}" ]; then
     echo "floci-aws: bucket '${public}' already exists"
   fi
 
+  # Floci 2.5.0 enforces the default S3 Block Public Access on a bucket nobody
+  # configured, and that default's BlockPublicPolicy setting rejects a policy
+  # granting public access — so the policy below would come back AccessDenied
+  # and the bucket would stay private. This bucket is public on purpose, so the
+  # bucket's Block Public Access configuration is removed first. Deleting an
+  # absent configuration succeeds, so this is safe on every start and on a
+  # bucket saved by an earlier Floci.
+  aws s3api delete-public-access-block --bucket "${public}" >/dev/null 2>&1 || true
+
   # A bucket policy rather than per-object ACLs, so an object is readable the
   # moment it is written and the application does not have to remember to set
   # `public-read` on every upload. This is how a real public asset bucket is

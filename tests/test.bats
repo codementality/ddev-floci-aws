@@ -200,6 +200,42 @@ teardown() {
   assert_output "403"
 }
 
+@test "the public bucket opts out of S3 Block Public Access" {
+  set -eu -o pipefail
+  run ddev add-on get "${DIR}"
+  assert_success
+  run ddev restart -y
+  assert_success
+
+  # Floci 2.5.0 enforces the default S3 Block Public Access on a bucket nobody
+  # configured, and that default's BlockPublicPolicy setting rejects a policy
+  # granting public access — so the policy the shipped hook applies would come
+  # back AccessDenied and the bucket would stay private. The hook removes the
+  # bucket's Block Public Access configuration first, so it reports none.
+  #
+  # The check sits outside the auth-enforcement switch, so it applies even with
+  # FLOCI_AWS_S3_ENFORCE_AUTH off.
+  run ddev floci-aws aws s3api get-public-access-block --bucket public
+  assert_failure
+  assert_output --partial "NoSuchPublicAccessBlockConfiguration"
+
+  # The consequence of that is the behaviour the add-on promises: an object in
+  # the public bucket is readable with no credentials at all.
+  run ddev floci-aws aws s3api put-object --bucket public --key img.png --body /etc/hostname
+  assert_success
+  run ddev exec sh -c 'curl -s -o /dev/null -w "%{http_code}" "${AWS_ENDPOINT_URL}/public/img.png"'
+  assert_success
+  assert_output "200"
+
+  # A bucket the add-on does not create keeps Floci's default, so it reports a
+  # Block Public Access configuration where the public bucket reports none.
+  run ddev floci-aws aws s3api create-bucket --bucket other
+  assert_success
+  run ddev floci-aws aws s3api get-public-access-block --bucket other
+  assert_success
+  assert_output --partial "BlockPublicPolicy"
+}
+
 @test "signed listing of the public bucket works even with anonymous listing off" {
   set -eu -o pipefail
   run ddev add-on get "${DIR}"
@@ -275,7 +311,13 @@ teardown() {
   run curl -sk -o /dev/null -w "%{http_code}" "${presigned}"
   assert_success
   assert_output "200"
-  run curl -sk -o /dev/null -w "%{http_code}" "${presigned%%\?*}?X-Amz-Signature=deadbeef"
+  # A presigned URL whose signature does not verify is refused. Only the
+  # signature is corrupted: replacing the whole query string would trip the
+  # parameter-completeness check instead, which answers 400
+  # AuthorizationQueryParametersError — a different refusal from the one this
+  # asserts.
+  tampered="$(printf '%s' "${presigned}" | sed 's/X-Amz-Signature=[^&]*/X-Amz-Signature=deadbeef/')"
+  run curl -sk -o /dev/null -w "%{http_code}" "${tampered}"
   assert_success
   assert_output "403"
 }

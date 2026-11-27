@@ -19,7 +19,7 @@ default `hybrid` storage mode the resources they create survive `ddev restart`.
 The AWS CLI inside the container is pre-pointed at `http://localhost:4566`, so
 `aws s3 mb s3://uploads` needs no `--endpoint-url`. That CLI only exists in the
 `-compat` image, which this add-on uses by default; if you switch to
-`floci/floci:latest`, restrict init scripts to plain shell.
+`floci/floci:2.5.0`, restrict init scripts to plain shell.
 
 See `ready.d/10-example.sh.disabled` for a starting point, and the upstream
 [initialization hooks docs](https://floci.io/floci/configuration/initialization-hooks/).

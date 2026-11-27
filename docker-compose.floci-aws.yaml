@@ -12,16 +12,18 @@
 #
 # Override any of the FLOCI_AWS_* values below, e.g.:
 #   ddev dotenv set .ddev/.env.floci-aws --floci-aws-storage-mode=memory
-#   ddev dotenv set .ddev/.env.floci-aws --floci-aws-image=floci/floci:latest
+#   ddev dotenv set .ddev/.env.floci-aws --floci-aws-image=floci/floci:2.5.0
 services:
   floci-aws:
     container_name: ddev-${DDEV_SITENAME}-floci-aws
     hostname: ${FLOCI_AWS_HOSTNAME:-floci-aws}
-    # `latest-compat` is the default because it ships the AWS CLI, Python and
+    # `2.5.0-compat` is the default because it ships the AWS CLI, Python and
     # boto3, which is what makes `ddev floci aws ...` and init scripts that shell
-    # out to `aws` work with no extra setup. For the ~90 MB native image instead:
-    #   ddev dotenv set .ddev/.env.floci-aws --floci-aws-image=floci/floci:latest
-    image: ${FLOCI_AWS_IMAGE:-floci/floci:latest-compat}
+    # out to `aws` work with no extra setup. The release is pinned so a user
+    # gets the same emulator until the pin moves. For the ~90 MB native image
+    # instead:
+    #   ddev dotenv set .ddev/.env.floci-aws --floci-aws-image=floci/floci:2.5.0
+    image: ${FLOCI_AWS_IMAGE:-floci/floci:2.5.0-compat}
     restart: "no"
     expose:
       - 4566
@@ -93,6 +95,7 @@ services:
       describe-info: |
         Endpoint (in project): http://${FLOCI_AWS_HOSTNAME:-floci-aws}:4566
         Endpoint (from host):  https://${DDEV_HOSTNAME}:${FLOCI_AWS_HTTPS_PORT:-4567}
+        Image:                ${FLOCI_AWS_IMAGE:-floci/floci:2.5.0-compat}
         Storage mode: ${FLOCI_AWS_STORAGE_MODE:-hybrid}
         Buckets: ${FLOCI_AWS_PUBLIC_BUCKET:-public} (public read) / ${FLOCI_AWS_PRIVATE_BUCKET:-private} (owner only)
         Region: ${FLOCI_AWS_REGION:-us-east-1}  Account: ${FLOCI_AWS_ACCOUNT_ID:-000000000000}
